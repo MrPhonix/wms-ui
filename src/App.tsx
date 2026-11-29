@@ -1,25 +1,23 @@
-import { useEffect, useState } from "react";
-import { API_BASE_URL } from "./config";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { Layout } from "./components/Layout";
+import { ProtectedRoute } from "./components/ProtectedRoute";
+import { DashboardPage } from "./pages/DashboardPage";
+import { LoginPage } from "./pages/LoginPage";
+import { MapPage } from "./pages/MapPage";
+import { ShuttlePage } from "./pages/ShuttlePage";
+import { UsersPage } from "./pages/UsersPage";
 
 export default function App() {
-  const [health, setHealth] = useState("checking...");
-
-  useEffect(() => {
-    fetch(`${API_BASE_URL}/health/`)
-      .then((res) => res.json())
-      .then((data) => setHealth(data.status))
-      .catch(() => setHealth("API not reachable"));
-  }, []);
-
   return (
-    <div className="min-h-screen grid place-items-center bg-slate-100 p-4">
-      <div className="rounded-xl bg-white p-6 shadow">
-        <h1 className="text-2xl font-bold text-slate-800">WMS UI</h1>
-        <p className="mt-2 text-sm text-slate-600">API: {API_BASE_URL}</p>
-        <p className="mt-1">
-          Health: <span className="font-semibold text-green-600">{health}</span>
-        </p>
-      </div>
-    </div>
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
+        <Route index element={<MapPage />} />
+        <Route path="shuttle" element={<ShuttlePage />} />
+        <Route path="dashboard" element={<ProtectedRoute roles={["admin", "auditor"]}><DashboardPage /></ProtectedRoute>} />
+        <Route path="admin/users" element={<ProtectedRoute roles={["admin"]}><UsersPage /></ProtectedRoute>} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }
