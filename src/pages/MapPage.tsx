@@ -1,12 +1,21 @@
 import { useState } from "react";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, PackageMinus, PackagePlus } from "lucide-react";
+import { useAuth } from "../auth/AuthContext";
+import { canOperateStock } from "../auth/roles";
 import { useLocations } from "../hooks/useLocations";
 import { Legend, WarehouseGrid } from "../components/WarehouseGrid";
 import { LocationDetails } from "../components/LocationDetails";
+import { LoadDialog } from "../components/LoadDialog";
+import { UnloadDialog } from "../components/UnloadDialog";
+import type { Location } from "../types";
 
 export function MapPage() {
+  const { user } = useAuth();
+  const canOperate = canOperateStock(user?.role);
   const { data, isLoading, isError, error, dataUpdatedAt } = useLocations();
   const [selected, setSelected] = useState<string | null>(null);
+  const [loadOpen, setLoadOpen] = useState(false);
+  const [unloadTarget, setUnloadTarget] = useState<Location | null>(null);
 
   if (isLoading) return <p className="text-slate-500">Loading warehouse…</p>;
   if (!data) {
@@ -17,10 +26,11 @@ export function MapPage() {
     );
   }
 
-  // Derived from the latest poll, so the details panel updates too
   const selectedLocation = data.find((l) => l.code === selected) ?? null;
+  const freeLocations = data.filter((l) => l.state === "free");
   const occupied = data.filter((l) => l.state === "occupied").length;
-  const free = data.filter((l) => l.state === "free").length;
+  const defaultDestination =
+    selectedLocation?.state === "free" ? selectedLocation.code : freeLocations[0]?.code ?? "";
 
   return (
     <div className="space-y-4">
@@ -31,13 +41,23 @@ export function MapPage() {
             Auto-refreshes every 3s · last updated {new Date(dataUpdatedAt).toLocaleTimeString()}
           </p>
         </div>
-        <div className="flex gap-2 text-sm">
+        <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="rounded-md bg-red-100 px-3 py-1 text-red-800">
             Occupied: <b data-testid="count-occupied">{occupied}</b>
           </span>
           <span className="rounded-md bg-green-100 px-3 py-1 text-green-800">
-            Free: <b data-testid="count-free">{free}</b>
+            Free: <b data-testid="count-free">{freeLocations.length}</b>
           </span>
+          {canOperate && (
+            <button
+              onClick={() => setLoadOpen(true)}
+              disabled={freeLocations.length === 0}
+              title={freeLocations.length === 0 ? "Warehouse is full" : undefined}
+              className="flex items-center gap-1 rounded-md bg-slate-900 px-3 py-1.5 font-medium text-white hover:bg-slate-700 disabled:opacity-50"
+            >
+              <PackagePlus className="h-4 w-4" aria-hidden /> Load pallet
+            </button>
+          )}
         </div>
       </div>
 
@@ -54,9 +74,39 @@ export function MapPage() {
           <Legend />
         </section>
         <aside>
-          <LocationDetails location={selectedLocation} />
+          <LocationDetails location={selectedLocation}>
+            {canOperate && selectedLocation?.state === "occupied" && (
+              <button
+                onClick={() => setUnloadTarget(selectedLocation)}
+                className="flex w-full items-center justify-center gap-1 rounded-md bg-red-600 py-2 text-sm font-medium text-white hover:bg-red-700"
+              >
+                <PackageMinus className="h-4 w-4" aria-hidden /> Unload to A1
+              </button>
+            )}
+            {canOperate && selectedLocation?.state === "free" && (
+              <button
+                onClick={() => setLoadOpen(true)}
+                className="flex w-full items-center justify-center gap-1 rounded-md bg-slate-900 py-2 text-sm font-medium text-white hover:bg-slate-700"
+              >
+                <PackagePlus className="h-4 w-4" aria-hidden /> Load into {selectedLocation.code}
+              </button>
+            )}
+          </LocationDetails>
         </aside>
       </div>
+
+      {loadOpen && (
+        <LoadDialog
+          freeLocations={freeLocations}
+          defaultLocation={defaultDestination}
+          onClose={() => setLoadOpen(false)}
+          onLoaded={(code) => {
+            setLoadOpen(false);
+            setSelected(code);
+          }}
+        />
+      )}
+      {unloadTarget && <UnloadDialog location={unloadTarget} onClose={() => setUnloadTarget(null)} />}
     </div>
   );
 }

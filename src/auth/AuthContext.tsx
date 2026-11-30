@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { api, setUnauthorizedHandler, tokenStore } from "../api";
+import { api, setUnauthorizedHandler, tokenStore, TOKEN_KEY } from "../api";
 import type { User } from "../types";
 
 interface AuthState {
@@ -39,6 +39,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .catch(() => clearSession())
       .finally(() => setLoading(false));
   }, [clearSession]);
+
+    // Keep tabs in sync: login/logout in another tab updates this tab too
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== TOKEN_KEY) return;
+      if (!e.newValue) {
+        setUser(null);
+        queryClient.clear();
+        return;
+      }
+      api<User>("/api/auth/me/").then(setUser).catch(() => clearSession());
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [clearSession, queryClient]);
 
   const login = useCallback(async (username: string, password: string) => {
     const res = await api<{ token: string; user: User }>("/api/auth/login/", {

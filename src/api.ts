@@ -1,6 +1,6 @@
 import { API_BASE_URL } from "./config";
+export const TOKEN_KEY = "wms_token";
 
-const TOKEN_KEY = "wms_token";
 
 export const tokenStore = {
   get(): string | null {
@@ -68,7 +68,7 @@ export async function api<T>(path: string, options: { method?: string; body?: un
   }
 
   if (!res.ok) {
-    if (res.status === 401 && token && onUnauthorized) onUnauthorized();
+       if (res.status === 401 && onUnauthorized && path !== "/api/auth/login/") onUnauthorized();
     throw new ApiError(res.status, messageFrom(data, `Request failed (${res.status})`), data);
   }
   return data as T;
